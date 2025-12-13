@@ -2,38 +2,38 @@
 @import "tw-animate-css";
 
 @theme inline {
-  --color-background: hsl(210 20% 98%);
-  --color-foreground: hsl(220 20% 10%);
-  
+  --color-background: hsl(210 40% 98%);
+  --color-foreground: hsl(222 47% 11%);
+
   --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(220 20% 10%);
-  
+  --color-card-foreground: hsl(222 47% 11%);
+
   --color-popover: hsl(0 0% 100%);
-  --color-popover-foreground: hsl(220 20% 10%);
-  
-  --color-primary: hsl(200 80% 40%);
-  --color-primary-foreground: hsl(0 0% 100%);
-  
-  --color-secondary: hsl(210 20% 90%);
-  --color-secondary-foreground: hsl(220 20% 10%);
-  
-  --color-muted: hsl(210 20% 90%);
-  --color-muted-foreground: hsl(215 16% 47%);
-  
-  --color-accent: hsl(200 80% 90%);
-  --color-accent-foreground: hsl(200 80% 30%);
-  
-  --color-destructive: hsl(0 84% 60%);
-  --color-destructive-foreground: hsl(0 0% 98%);
-  
-  --color-border: hsl(220 13% 91%);
-  --color-input: hsl(220 13% 91%);
-  --color-ring: hsl(200 80% 40%);
-  
-  --radius-sm: 0.3rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  
+  --color-popover-foreground: hsl(222 47% 11%);
+
+  --color-primary: hsl(221 83% 53%);
+  --color-primary-foreground: hsl(210 40% 98%);
+
+  --color-secondary: hsl(210 40% 96.1%);
+  --color-secondary-foreground: hsl(222 47% 11.2%);
+
+  --color-muted: hsl(210 40% 96.1%);
+  --color-muted-foreground: hsl(215.4 16.3% 46.9%);
+
+  --color-accent: hsl(210 40% 96.1%);
+  --color-accent-foreground: hsl(222 47% 11.2%);
+
+  --color-destructive: hsl(0 84.2% 60.2%);
+  --color-destructive-foreground: hsl(210 40% 98%);
+
+  --color-border: hsl(214.3 31.8% 91.4%);
+  --color-input: hsl(214.3 31.8% 91.4%);
+  --color-ring: hsl(221 83% 53%);
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
   --font-sans: 'Cairo', sans-serif;
 }
 
@@ -48,16 +48,39 @@
   }
 }
 
-/* Custom Utilities for Arabic Layout */
-.rtl-grid {
-  direction: rtl;
+/* Custom Utilities */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.05);
 }
 
-/* Hide scrollbar for clean UI */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+.table-header {
+  background-color: hsl(222 47% 11%);
+  color: white;
 }
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+
+.card-hover {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.1);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(214.3 31.8% 91.4%);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(215.4 16.3% 46.9%);
 }

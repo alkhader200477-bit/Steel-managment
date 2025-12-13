@@ -2,7 +2,7 @@ import React, { useState, useMemo } from "react";
 import { useStore, BUNDLE_SIZES, type BundleSize } from "@/context/store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatNumber, cn } from "@/lib/utils";
-import { Plus, Factory } from "lucide-react";
+import { Plus, Factory, Search, Filter, ArrowDown, Wallet, Truck } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function MerchantStock() {
@@ -45,25 +45,11 @@ export default function MerchantStock() {
   // Special View Logic
   const selectedMerchantData = selectedMerchantId ? getMerchantStock(selectedMerchantId) : null;
   
-  // Note: For merchants, the "Price" filter in Special View refers to "Merchant Price" or "Sell Price"?
-  // The requirement says: "Same steps as Customer Stock... Step 2: Choose Price".
-  // For merchants, "Price" usually means the price we BOUGHT from them.
-  // Or maybe it's the price we sold TO THE CUSTOMER?
-  // "Here the buyer is the Customer."
-  // Let's assume the filter is on "Merchant Price" (Cost).
-  // Or maybe we filter by the Sell Price to see profitability?
-  // Given the context "Stock of Merchants", it likely tracks what we took from them at what cost.
-  // Let's assume it filters by `merchantPrice`.
-  // BUT the prompt says "Choose Price: 8500, 9000...". These are SELL prices usually.
-  // If we filter Merchant Stock by Sell Price, it tells us "How much stock from this merchant was sold at 9000".
-  // This seems more useful for profit analysis.
-  // Let's stick to the prompt's explicit list: "8500, 9000, 9200" which were Sell Prices.
-  
   const filteredOperations = useMemo(() => {
     if (!selectedMerchantId || !selectedPrice) return [];
     return operations.filter(op => 
       op.merchantId === selectedMerchantId && 
-      op.sellPrice === selectedPrice // Using Sell Price as per UI implication
+      op.sellPrice === selectedPrice
     );
   }, [selectedMerchantId, selectedPrice, operations]);
 
@@ -78,54 +64,76 @@ export default function MerchantStock() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <Factory className="h-6 w-6 text-emerald-600" />
-          مخزون التجار
-        </h1>
+    <div className="space-y-8">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900 flex items-center gap-3">
+            <div className="bg-emerald-600 text-white p-2 rounded-lg">
+              <Factory className="h-6 w-6" />
+            </div>
+            مخزون التجار
+          </h1>
+          <p className="text-slate-500 mt-1 font-medium">متابعة الموردين والكميات المستلمة</p>
+        </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 h-12">
-          <TabsTrigger value="general" className="text-base data-[state=active]:text-emerald-700">عام</TabsTrigger>
-          <TabsTrigger value="special" className="text-base data-[state=active]:text-emerald-700">خاص</TabsTrigger>
-          <TabsTrigger value="add" className="text-base data-[state=active]:text-emerald-700">إضافة تاجر</TabsTrigger>
-        </TabsList>
+        <div className="bg-white p-2 rounded-2xl shadow-sm border border-slate-100 inline-flex mb-6 w-full md:w-auto">
+          <TabsList className="grid w-full grid-cols-3 h-auto bg-transparent gap-2 p-0">
+            <TabsTrigger 
+              value="general" 
+              className="px-6 py-3 rounded-xl data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all font-bold text-slate-600"
+            >
+              عرض عام
+            </TabsTrigger>
+            <TabsTrigger 
+              value="special" 
+              className="px-6 py-3 rounded-xl data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all font-bold text-slate-600"
+            >
+              عرض خاص
+            </TabsTrigger>
+            <TabsTrigger 
+              value="add" 
+              className="px-6 py-3 rounded-xl data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-lg transition-all font-bold text-slate-600"
+            >
+              إضافة تاجر
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* GENERAL TAB */}
-        <TabsContent value="general" className="mt-6">
-          <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+        <TabsContent value="general">
+          <div className="bg-white rounded-3xl shadow-lg shadow-emerald-900/5 border border-slate-100 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-right">
-                <thead className="bg-gray-50 border-b">
-                  <tr>
-                    <th className="p-4 font-bold text-gray-700">اسم التاجر</th>
-                    <th className="p-4 font-bold text-gray-700 text-center">أبو 8</th>
-                    <th className="p-4 font-bold text-gray-700 text-center">أبو 12</th>
-                    <th className="p-4 font-bold text-gray-700 text-center">أبو 14</th>
-                    <th className="p-4 font-bold text-gray-700 text-center">أبو 16</th>
-                    <th className="p-4 font-bold text-gray-900 text-center bg-gray-100">الإجمالي الكلي</th>
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    <th className="p-5 font-bold text-sm uppercase tracking-wider">اسم التاجر</th>
+                    <th className="p-5 font-bold text-sm text-center uppercase tracking-wider bg-slate-800">أبو 8</th>
+                    <th className="p-5 font-bold text-sm text-center uppercase tracking-wider">أبو 12</th>
+                    <th className="p-5 font-bold text-sm text-center uppercase tracking-wider bg-slate-800">أبو 14</th>
+                    <th className="p-5 font-bold text-sm text-center uppercase tracking-wider">أبو 16</th>
+                    <th className="p-5 font-bold text-sm text-center uppercase tracking-wider bg-emerald-600">الإجمالي الكلي</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
-                  {generalData.map((merchant) => (
-                    <tr key={merchant.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="p-4 font-medium">{merchant.name}</td>
-                      <td className="p-4 text-center font-mono text-gray-600">{formatNumber(merchant.stock.remaining["8"])}</td>
-                      <td className="p-4 text-center font-mono text-gray-600">{formatNumber(merchant.stock.remaining["12"])}</td>
-                      <td className="p-4 text-center font-mono text-gray-600">{formatNumber(merchant.stock.remaining["14"])}</td>
-                      <td className="p-4 text-center font-mono text-gray-600">{formatNumber(merchant.stock.remaining["16"])}</td>
-                      <td className="p-4 text-center font-bold font-mono bg-emerald-50/50 text-emerald-700">{formatNumber(merchant.stock.totalRemaining)}</td>
+                <tbody className="divide-y divide-slate-100">
+                  {generalData.map((merchant, idx) => (
+                    <tr key={merchant.id} className={cn("hover:bg-emerald-50/50 transition-colors", idx % 2 === 0 ? "bg-white" : "bg-slate-50/50")}>
+                      <td className="p-5 font-bold text-slate-700">{merchant.name}</td>
+                      <td className="p-5 text-center font-mono font-medium text-slate-600 bg-slate-50/30">{formatNumber(merchant.stock.remaining["8"])}</td>
+                      <td className="p-5 text-center font-mono font-medium text-slate-600">{formatNumber(merchant.stock.remaining["12"])}</td>
+                      <td className="p-5 text-center font-mono font-medium text-slate-600 bg-slate-50/30">{formatNumber(merchant.stock.remaining["14"])}</td>
+                      <td className="p-5 text-center font-mono font-medium text-slate-600">{formatNumber(merchant.stock.remaining["16"])}</td>
+                      <td className="p-5 text-center font-bold font-mono text-emerald-700 bg-emerald-50/30">{formatNumber(merchant.stock.totalRemaining)}</td>
                     </tr>
                   ))}
-                  <tr className="bg-gray-100 border-t-2 border-gray-200 font-bold">
-                    <td className="p-4">الإجمالي</td>
-                    <td className="p-4 text-center font-mono">{formatNumber(grandTotals["8"])}</td>
-                    <td className="p-4 text-center font-mono">{formatNumber(grandTotals["12"])}</td>
-                    <td className="p-4 text-center font-mono">{formatNumber(grandTotals["14"])}</td>
-                    <td className="p-4 text-center font-mono">{formatNumber(grandTotals["16"])}</td>
-                    <td className="p-4 text-center font-mono bg-emerald-100 text-emerald-800">{formatNumber(grandTotals.total)}</td>
+                  <tr className="bg-slate-900 text-white font-bold text-lg shadow-inner">
+                    <td className="p-5">الإجمالي النهائي</td>
+                    <td className="p-5 text-center font-mono text-slate-300">{formatNumber(grandTotals["8"])}</td>
+                    <td className="p-5 text-center font-mono text-slate-300">{formatNumber(grandTotals["12"])}</td>
+                    <td className="p-5 text-center font-mono text-slate-300">{formatNumber(grandTotals["14"])}</td>
+                    <td className="p-5 text-center font-mono text-slate-300">{formatNumber(grandTotals["16"])}</td>
+                    <td className="p-5 text-center font-mono bg-emerald-600">{formatNumber(grandTotals.total)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -134,11 +142,15 @@ export default function MerchantStock() {
         </TabsContent>
 
         {/* SPECIAL TAB */}
-        <TabsContent value="special" className="mt-6 space-y-8">
+        <TabsContent value="special" className="space-y-8">
           {/* Step 1: Select Merchant */}
-          <div className="bg-white p-6 rounded-xl shadow-sm border space-y-4">
-            <label className="block font-medium text-gray-700">اختر التاجر</label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+              <div className="bg-slate-100 p-2 rounded-lg"><Factory className="w-5 h-5 text-slate-600" /></div>
+              <h3 className="text-lg font-bold text-slate-800">1. اختر التاجر</h3>
+            </div>
+            
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
               {merchants.map(m => (
                 <button
                   key={m.id}
@@ -147,10 +159,10 @@ export default function MerchantStock() {
                     setSelectedPrice(null);
                   }}
                   className={cn(
-                    "p-3 rounded-lg border text-center transition-all",
+                    "p-4 rounded-xl border-2 text-center transition-all duration-200 font-bold",
                     selectedMerchantId === m.id 
-                      ? "bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-200" 
-                      : "bg-white hover:bg-gray-50 hover:border-gray-300"
+                      ? "bg-emerald-900 text-white border-emerald-900 shadow-xl scale-105" 
+                      : "bg-white text-slate-600 border-slate-100 hover:border-slate-300 hover:bg-slate-50"
                   )}
                 >
                   {m.name}
@@ -161,29 +173,32 @@ export default function MerchantStock() {
 
           {selectedMerchantId && selectedMerchantData && (
             <motion.div 
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               className="space-y-8"
             >
               {/* Step 2: Prices */}
-              <div className="bg-white p-6 rounded-xl shadow-sm border space-y-4">
-                <div className="flex justify-between items-end">
-                  <label className="block font-medium text-gray-700">اختر السعر (سعر البيع)</label>
-                  <div className="text-sm bg-gray-100 px-3 py-1 rounded-full text-gray-600">
-                    الإجمالي لكل الأسعار: <span className="font-bold text-gray-900 font-mono">{formatNumber(selectedMerchantData.totalRemaining)}</span>
+              <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
+                <div className="flex justify-between items-center border-b border-slate-100 pb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-emerald-100 p-2 rounded-lg"><Wallet className="w-5 h-5 text-emerald-600" /></div>
+                    <h3 className="text-lg font-bold text-slate-800">2. اختر السعر (سعر البيع)</h3>
+                  </div>
+                  <div className="text-sm bg-slate-900 text-white px-4 py-2 rounded-full shadow-lg">
+                    الرصيد الكلي: <span className="font-bold font-mono text-emerald-400 text-lg">{formatNumber(selectedMerchantData.totalRemaining)}</span>
                   </div>
                 </div>
                 
-                <div className="flex gap-4">
+                <div className="flex gap-4 flex-wrap">
                   {[8500, 9000, 9200].map(price => (
                     <button
                       key={price}
                       onClick={() => setSelectedPrice(price)}
                       className={cn(
-                        "px-6 py-3 rounded-lg border text-lg font-bold font-mono transition-all",
+                        "px-8 py-4 rounded-xl border-2 text-xl font-bold font-mono transition-all duration-200 shadow-sm",
                         selectedPrice === price
-                          ? "bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-200"
-                          : "bg-white hover:bg-gray-50"
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-emerald-200 shadow-xl scale-105"
+                          : "bg-white text-slate-600 border-slate-100 hover:border-emerald-200 hover:text-emerald-700"
                       )}
                     >
                       {formatNumber(price)}
@@ -194,90 +209,96 @@ export default function MerchantStock() {
 
               {selectedPrice && (
                 <motion.div
-                  initial={{ opacity: 0, y: 10 }}
+                  initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   className="space-y-8"
                 >
                   {/* Step 3: Fixed Table */}
-                  <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-                     <div className="bg-gray-50 px-6 py-3 border-b font-bold text-gray-700">ملخص الرصيد</div>
+                  <div className="bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden">
+                     <div className="bg-slate-50 px-8 py-4 border-b border-slate-100 font-bold text-slate-700 flex items-center gap-2">
+                       <ArrowDown className="w-4 h-4" /> ملخص الرصيد للسعر المحدد
+                     </div>
                      <table className="w-full text-center">
-                       <thead className="bg-gray-50/50 text-xs text-gray-500 uppercase">
+                       <thead className="bg-slate-50/50 text-xs text-slate-400 uppercase tracking-wider">
                          <tr>
-                           <th className="p-3">الحالة</th>
-                           <th className="p-3">أبو 8</th>
-                           <th className="p-3">أبو 12</th>
-                           <th className="p-3">أبو 14</th>
-                           <th className="p-3">أبو 16</th>
-                           <th className="p-3 bg-gray-50">الإجمالي</th>
+                           <th className="p-4">الحالة</th>
+                           <th className="p-4">أبو 8</th>
+                           <th className="p-4">أبو 12</th>
+                           <th className="p-4">أبو 14</th>
+                           <th className="p-4">أبو 16</th>
+                           <th className="p-4 bg-slate-100">الإجمالي</th>
                          </tr>
                        </thead>
-                       <tbody className="divide-y font-mono text-lg">
-                         <tr>
-                           <td className="p-4 font-sans font-bold text-gray-600">الأصل</td>
-                           <td className="p-4">{formatNumber(selectedMerchantData.original["8"])}</td>
-                           <td className="p-4">{formatNumber(selectedMerchantData.original["12"])}</td>
-                           <td className="p-4">{formatNumber(selectedMerchantData.original["14"])}</td>
-                           <td className="p-4">{formatNumber(selectedMerchantData.original["16"])}</td>
-                           <td className="p-4 bg-gray-50 font-bold">{formatNumber(selectedMerchantData.totalOriginal)}</td>
+                       <tbody className="font-mono text-lg">
+                         <tr className="border-b border-slate-50">
+                           <td className="p-6 font-sans font-bold text-slate-500">الأصل</td>
+                           <td className="p-6 text-slate-600">{formatNumber(selectedMerchantData.original["8"])}</td>
+                           <td className="p-6 text-slate-600">{formatNumber(selectedMerchantData.original["12"])}</td>
+                           <td className="p-6 text-slate-600">{formatNumber(selectedMerchantData.original["14"])}</td>
+                           <td className="p-6 text-slate-600">{formatNumber(selectedMerchantData.original["16"])}</td>
+                           <td className="p-6 bg-slate-50 font-bold text-slate-800">{formatNumber(selectedMerchantData.totalOriginal)}</td>
                          </tr>
                          <tr>
-                           <td className="p-4 font-sans font-bold text-emerald-600">المتبقي</td>
-                           <td className="p-4 text-emerald-600">{formatNumber(selectedMerchantData.remaining["8"])}</td>
-                           <td className="p-4 text-emerald-600">{formatNumber(selectedMerchantData.remaining["12"])}</td>
-                           <td className="p-4 text-emerald-600">{formatNumber(selectedMerchantData.remaining["14"])}</td>
-                           <td className="p-4 text-emerald-600">{formatNumber(selectedMerchantData.remaining["16"])}</td>
-                           <td className="p-4 bg-emerald-50 font-bold text-emerald-700">{formatNumber(selectedMerchantData.totalRemaining)}</td>
-                         </tr>
-                         <tr className="bg-gray-100 border-t-2">
-                           <td colSpan={5} className="p-4 text-left font-sans font-bold text-gray-600">إجمالي الإجمالي</td>
-                           <td className="p-4 font-bold text-xl">{formatNumber(selectedMerchantData.totalRemaining)}</td>
+                           <td className="p-6 font-sans font-bold text-emerald-600 bg-emerald-50/10">المتبقي</td>
+                           <td className="p-6 text-emerald-600 bg-emerald-50/10 font-bold">{formatNumber(selectedMerchantData.remaining["8"])}</td>
+                           <td className="p-6 text-emerald-600 bg-emerald-50/10 font-bold">{formatNumber(selectedMerchantData.remaining["12"])}</td>
+                           <td className="p-6 text-emerald-600 bg-emerald-50/10 font-bold">{formatNumber(selectedMerchantData.remaining["14"])}</td>
+                           <td className="p-6 text-emerald-600 bg-emerald-50/10 font-bold">{formatNumber(selectedMerchantData.remaining["16"])}</td>
+                           <td className="p-6 bg-emerald-600 text-white font-bold shadow-lg transform scale-105 rounded-lg">{formatNumber(selectedMerchantData.totalRemaining)}</td>
                          </tr>
                        </tbody>
                      </table>
                   </div>
 
                   {/* Step 4: Operations Details */}
-                  <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-                    <div className="bg-gray-50 px-6 py-3 border-b font-bold text-gray-700 flex justify-between items-center">
-                      <span>تفاصيل العمليات (سعر {selectedPrice})</span>
-                      <span className="text-xs font-normal text-gray-500">عدد العمليات: {filteredOperations.length}</span>
+                  <div className="bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden">
+                    <div className="bg-slate-50 px-8 py-5 border-b border-slate-100 font-bold text-slate-700 flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <Filter className="w-4 h-4 text-slate-400" />
+                        <span>تفاصيل العمليات (سعر {selectedPrice})</span>
+                      </div>
+                      <span className="text-xs font-bold bg-white border border-slate-200 px-3 py-1 rounded-full text-slate-500">
+                        {filteredOperations.length} عملية
+                      </span>
                     </div>
                     {filteredOperations.length > 0 ? (
                       <div className="overflow-x-auto">
                         <table className="w-full text-right text-sm">
-                          <thead className="bg-gray-50 text-gray-500">
+                          <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100">
                             <tr>
-                              <th className="p-3">رقم العملية</th>
-                              <th className="p-3">التاريخ</th>
-                              <th className="p-3">السائق / رقم</th>
-                              <th className="p-3">المشتري (العميل)</th>
-                              <th className="p-3">النوع</th>
-                              <th className="p-3">الكمية</th>
-                              <th className="p-3">السعر</th>
+                              <th className="p-4 font-bold">رقم العملية</th>
+                              <th className="p-4 font-bold">التاريخ</th>
+                              <th className="p-4 font-bold">السائق / رقم</th>
+                              <th className="p-4 font-bold">المشتري</th>
+                              <th className="p-4 font-bold">النوع</th>
+                              <th className="p-4 font-bold">الكمية</th>
+                              <th className="p-4 font-bold">السعر</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y">
+                          <tbody className="divide-y divide-slate-50">
                             {filteredOperations.map(op => {
                               const customerName = customers.find(c => c.id === op.customerId)?.name || `عميل #${op.customerId}`;
                               return (
-                                <tr key={op.id} className="hover:bg-gray-50">
-                                  <td className="p-3 font-mono">#{op.id}</td>
-                                  <td className="p-3 font-mono">{op.date}</td>
-                                  <td className="p-3">
-                                    <div className="font-medium">{op.driverName}</div>
-                                    <div className="text-xs text-gray-400 font-mono">{op.driverNumber}</div>
+                                <tr key={op.id} className="hover:bg-emerald-50/30 transition-colors">
+                                  <td className="p-4 font-mono font-bold text-slate-700">#{op.id}</td>
+                                  <td className="p-4 font-mono text-slate-500">{op.date}</td>
+                                  <td className="p-4">
+                                    <div className="font-bold text-slate-700">{op.driverName}</div>
+                                    <div className="text-xs text-slate-400 font-mono mt-0.5">{op.driverNumber}</div>
                                   </td>
-                                  <td className="p-3 text-gray-600">
-                                    {customerName}
+                                  <td className="p-4 text-slate-600">
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500">C</div>
+                                      {customerName}
+                                    </div>
                                   </td>
-                                  <td className="p-3">
-                                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                  <td className="p-4">
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
                                       أبو {op.bundleType}
                                     </span>
                                   </td>
-                                  <td className="p-3 font-mono font-bold">{formatNumber(op.quantity)}</td>
-                                  <td className="p-3 font-mono text-emerald-600">{formatNumber(op.sellPrice)}</td>
+                                  <td className="p-4 font-mono font-bold text-lg text-slate-800">{formatNumber(op.quantity)}</td>
+                                  <td className="p-4 font-mono font-bold text-emerald-600 bg-emerald-50/50 rounded-lg">{formatNumber(op.sellPrice)}</td>
                                 </tr>
                               );
                             })}
@@ -285,7 +306,12 @@ export default function MerchantStock() {
                         </table>
                       </div>
                     ) : (
-                      <div className="p-8 text-center text-gray-500">لا توجد عمليات بهذا السعر</div>
+                      <div className="p-12 text-center flex flex-col items-center gap-4">
+                        <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center">
+                          <Search className="w-8 h-8 text-slate-300" />
+                        </div>
+                        <p className="text-slate-500 font-medium">لا توجد عمليات مسجلة بهذا السعر</p>
+                      </div>
                     )}
                   </div>
                 </motion.div>
@@ -296,29 +322,40 @@ export default function MerchantStock() {
 
         {/* ADD TAB */}
         <TabsContent value="add" className="mt-6">
-          <div className="max-w-2xl mx-auto bg-white rounded-xl shadow-sm border p-8">
-             <h2 className="text-xl font-bold mb-6 pb-4 border-b text-emerald-700">إضافة تاجر جديد</h2>
-             <form onSubmit={handleAddSubmit} className="space-y-6">
-               <div className="space-y-2">
-                 <label className="text-sm font-medium">اسم التاجر</label>
+          <div className="max-w-3xl mx-auto bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
+             <div className="bg-emerald-800 p-8 text-white">
+               <h2 className="text-2xl font-black mb-2 flex items-center gap-3">
+                 <div className="bg-white/10 p-2 rounded-lg"><Plus className="w-6 h-6" /></div>
+                 إضافة تاجر جديد
+               </h2>
+               <p className="text-emerald-200">أدخل بيانات التاجر والأرصدة الافتتاحية</p>
+             </div>
+             
+             <form onSubmit={handleAddSubmit} className="p-8 space-y-8">
+               <div className="space-y-3">
+                 <label className="text-sm font-bold text-slate-700">اسم التاجر</label>
                  <input
                    required
-                   className="w-full p-3 rounded-lg border bg-gray-50 outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                   className="w-full p-4 rounded-xl border-2 border-slate-100 bg-slate-50 outline-none focus:ring-4 focus:ring-emerald-100 focus:border-emerald-500 focus:bg-white transition-all font-bold"
                    value={newMerchant.name}
                    onChange={e => setNewMerchant({...newMerchant, name: e.target.value})}
+                   placeholder="اسم التاجر أو المورد"
                  />
                </div>
 
-               <div className="space-y-4">
-                 <label className="block text-sm font-medium">أصل البضاعة (الرصيد الافتتاحي)</label>
-                 <div className="grid grid-cols-4 gap-4">
+               <div className="space-y-5">
+                 <label className="block text-sm font-bold text-slate-700 flex items-center gap-2">
+                   <div className="w-1 h-4 bg-emerald-500 rounded-full"></div>
+                   أصل البضاعة (الرصيد الافتتاحي)
+                 </label>
+                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                    {BUNDLE_SIZES.map(size => (
-                     <div key={size} className="space-y-1 text-center">
-                       <label className="text-xs text-gray-500 block">أبو {size}</label>
+                     <div key={size} className="space-y-2 text-center group">
+                       <label className="text-xs font-bold text-slate-400 block group-hover:text-emerald-500 transition-colors">أبو {size}</label>
                        <input
                          type="number"
                          min="0"
-                         className="w-full p-2 text-center rounded-lg border bg-gray-50 outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                         className="w-full p-3 text-center rounded-xl border-2 border-slate-100 bg-slate-50 outline-none focus:ring-4 focus:ring-emerald-100 focus:border-emerald-500 focus:bg-white font-mono font-bold text-lg transition-all"
                          value={newMerchant.initialStock[size]}
                          onChange={e => setNewMerchant({
                            ...newMerchant, 
@@ -330,13 +367,13 @@ export default function MerchantStock() {
                  </div>
                </div>
 
-               <div className="pt-4">
+               <div className="pt-6 border-t border-slate-100">
                  <button 
                    type="submit"
-                   className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-lg shadow-lg shadow-emerald-200 transition-all flex items-center justify-center gap-2"
+                   className="w-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-xl shadow-emerald-900/10 hover:shadow-emerald-600/20 transition-all flex items-center justify-center gap-3 active:scale-[0.98]"
                  >
                    <Plus className="w-5 h-5" />
-                   حفظ التاجر
+                   حفظ بيانات التاجر
                  </button>
                </div>
              </form>
