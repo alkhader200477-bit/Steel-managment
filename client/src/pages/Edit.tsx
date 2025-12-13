@@ -1,7 +1,6 @@
 import React, { useState } from "react";
-import { useStore, BUNDLE_SIZES, type BundleSize } from "@/context/store";
+import { useStore } from "@/context/store";
 import { Edit as EditIcon, Search, Save, Trash2, AlertTriangle, X } from "lucide-react";
-import { format } from "date-fns";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 
@@ -17,131 +16,74 @@ export default function Edit() {
     return null;
   }
 
-  const filteredOperations = searchId 
-    ? operations.filter(op => op.id.includes(searchId))
-    : operations;
-    
+  const filteredOperations = searchId ? operations.filter(op => op.id.includes(searchId)) : operations;
   const displayOperations = searchId ? filteredOperations : operations.slice().reverse().slice(0, 20);
 
-  const startEdit = (op: any) => {
-    setEditingOp(op.id);
-    setFormData({ ...op });
-  };
-
-  const cancelEdit = () => {
-    setEditingOp(null);
-    setFormData(null);
-  };
-
-  const saveEdit = () => {
-    alert("تم حفظ التعديلات وتحديث الأرصدة (محاكاة)");
-    setEditingOp(null);
-  };
+  const startEdit = (op: any) => { setEditingOp(op.id); setFormData({ ...op }); };
+  const cancelEdit = () => { setEditingOp(null); setFormData(null); };
+  const saveEdit = () => { alert("تم حفظ التعديلات (محاكاة)"); setEditingOp(null); };
 
   return (
-    <div className="space-y-6">
-      <div className="bg-slate-900 text-white p-8 rounded-3xl shadow-xl flex flex-col md:flex-row justify-between items-center gap-6 overflow-hidden relative">
+    <div className="space-y-4 pb-24">
+      <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-lg relative overflow-hidden">
         <div className="relative z-10">
-           <h1 className="text-3xl font-black flex items-center gap-3 mb-2">
-             <div className="bg-white/10 p-2 rounded-xl"><EditIcon className="h-6 w-6" /></div>
-             شاشة التعديل والمراقبة
-           </h1>
-           <p className="text-slate-400 font-medium">وضع المشرف العام - لديك صلاحيات كاملة</p>
+           <h1 className="text-2xl font-black mb-1">شاشة التعديل</h1>
+           <p className="text-slate-400 text-sm">تعديل العمليات (صلاحية مشرف)</p>
         </div>
-        <div className="relative z-10 bg-red-500/10 px-6 py-3 rounded-2xl border border-red-500/20 flex items-center gap-3 backdrop-blur-sm">
-          <AlertTriangle className="h-5 w-5 text-red-400" />
-          <span className="font-bold text-red-200">كن حذراً عند التعديل</span>
-        </div>
-        
-        {/* Background Pattern */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-slate-800/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+        <AlertTriangle className="absolute right-[-10px] bottom-[-10px] w-24 h-24 text-red-500/10" />
       </div>
 
-      {/* Search */}
-      <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex gap-4">
-        <div className="relative flex-1">
+      <div className="bg-white p-2 rounded-2xl shadow-sm border border-slate-100 sticky top-[70px] z-30">
+        <div className="relative">
           <input
-            className="w-full p-4 pl-12 rounded-xl border-2 border-slate-100 bg-slate-50 outline-none focus:ring-4 focus:ring-slate-100 focus:border-slate-400 font-mono font-bold text-lg transition-all"
+            className="w-full p-3 pl-10 rounded-xl bg-gray-50 outline-none font-mono font-bold text-right"
             placeholder="بحث برقم العملية..."
             value={searchId}
             onChange={e => setSearchId(e.target.value)}
           />
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
         </div>
       </div>
 
-      {/* Operations List */}
-      <div className="bg-white rounded-3xl shadow-lg border border-slate-100 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-right text-sm">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-100">
-              <tr>
-                <th className="p-4 font-bold">رقم العملية</th>
-                <th className="p-4 font-bold">التاريخ</th>
-                <th className="p-4 font-bold">العميل</th>
-                <th className="p-4 font-bold">التاجر</th>
-                <th className="p-4 font-bold">الكمية</th>
-                <th className="p-4 font-bold">الإجراءات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {displayOperations.map(op => (
-                <tr key={op.id} className={cn("transition-colors", editingOp === op.id ? "bg-blue-50/50" : "hover:bg-slate-50/50")}>
-                  {editingOp === op.id ? (
-                    /* Edit Mode Row */
-                    <>
-                      <td className="p-4 font-mono text-slate-400">#{op.id}</td>
-                      <td className="p-4"><input type="date" className="w-full p-2 border rounded-lg font-mono text-xs" value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} /></td>
-                      <td className="p-4">
-                        <select className="w-full p-2 border rounded-lg text-xs font-bold" value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})}>
-                          {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                        </select>
-                      </td>
-                      <td className="p-4">
-                        <select className="w-full p-2 border rounded-lg text-xs font-bold" value={formData.merchantId} onChange={e => setFormData({...formData, merchantId: e.target.value})}>
-                           {merchants.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-                        </select>
-                      </td>
-                      <td className="p-4 flex gap-2">
-                         <input className="w-12 p-2 border rounded-lg font-mono text-center font-bold" value={formData.bundleType} onChange={e => setFormData({...formData, bundleType: e.target.value})} />
-                         <input type="number" className="w-20 p-2 border rounded-lg font-mono text-center font-bold" value={formData.quantity} onChange={e => setFormData({...formData, quantity: e.target.value})} />
-                      </td>
-                      <td className="p-4">
-                        <div className="flex gap-2">
-                          <button onClick={saveEdit} className="p-2 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 shadow-lg shadow-emerald-500/20"><Save className="w-4 h-4" /></button>
-                          <button onClick={cancelEdit} className="p-2 bg-slate-200 text-slate-600 rounded-lg hover:bg-slate-300"><X className="w-4 h-4" /></button>
-                        </div>
-                      </td>
-                    </>
-                  ) : (
-                    /* View Mode Row */
-                    <>
-                      <td className="p-4 font-mono font-bold text-slate-700">#{op.id}</td>
-                      <td className="p-4 font-mono text-slate-500">{op.date}</td>
-                      <td className="p-4 font-bold text-slate-600">
-                        {customers.find(c => c.id === op.customerId)?.name}
-                      </td>
-                      <td className="p-4 font-bold text-slate-600">
-                        {merchants.find(m => m.id === op.merchantId)?.name}
-                      </td>
-                      <td className="p-4">
-                        <span className="font-black font-mono text-lg text-slate-800">{op.quantity}</span> <span className="text-xs font-bold bg-slate-100 px-2 py-0.5 rounded text-slate-500">أبو {op.bundleType}</span>
-                      </td>
-                      <td className="p-4">
-                        <button 
-                          onClick={() => startEdit(op)}
-                          className="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 hover:border-slate-300 text-xs font-bold transition-all shadow-sm"
-                        >
-                          تعديل
-                        </button>
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="space-y-3">
+        {displayOperations.map(op => (
+          <div key={op.id} className={cn("bg-white p-4 rounded-2xl border shadow-sm transition-all", editingOp === op.id ? "border-blue-500 ring-2 ring-blue-100" : "border-gray-100")}>
+            {editingOp === op.id ? (
+              <div className="space-y-3">
+                <div className="flex justify-between items-center border-b pb-2">
+                  <span className="font-mono font-bold text-gray-400">#{op.id}</span>
+                  <div className="flex gap-2">
+                    <button onClick={saveEdit} className="bg-green-500 text-white p-2 rounded-lg"><Save className="w-4 h-4" /></button>
+                    <button onClick={cancelEdit} className="bg-gray-100 text-gray-500 p-2 rounded-lg"><X className="w-4 h-4" /></button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="date" className="mobile-input p-2 text-xs" value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} />
+                  <input className="mobile-input p-2 text-xs" type="number" value={formData.quantity} onChange={e => setFormData({...formData, quantity: e.target.value})} />
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-between items-center">
+                 <div>
+                   <div className="flex items-center gap-2 mb-1">
+                     <span className="font-mono text-xs font-bold text-slate-400">#{op.id}</span>
+                     <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-500 font-bold">{op.date}</span>
+                   </div>
+                   <div className="font-bold text-slate-800 text-sm">{customers.find(c => c.id === op.customerId)?.name}</div>
+                 </div>
+                 <div className="flex items-center gap-3">
+                    <div className="text-left">
+                      <div className="font-black font-mono text-lg text-slate-800">{op.quantity}</div>
+                      <div className="text-[10px] text-gray-400 font-bold">أبو {op.bundleType}</div>
+                    </div>
+                    <button onClick={() => startEdit(op)} className="bg-slate-50 text-slate-600 p-2 rounded-xl border border-slate-100">
+                      <EditIcon className="w-4 h-4" />
+                    </button>
+                 </div>
+              </div>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );
