@@ -2,8 +2,10 @@ import React, { useState, useMemo } from "react";
 import { useStore, BUNDLE_SIZES, type BundleSize } from "@/context/store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatNumber, cn } from "@/lib/utils";
-import { Plus, User, Search, Filter, ArrowDown, Wallet } from "lucide-react";
+import { Plus, User, Search, Filter, ArrowDown, Wallet, FileText } from "lucide-react";
 import { motion } from "framer-motion";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 export default function CustomerStock() {
   const { customers, getCustomerStock, addCustomer, operations } = useStore();
@@ -16,7 +18,7 @@ export default function CustomerStock() {
   // State for Add View
   const [newCustomer, setNewCustomer] = useState({
     name: "",
-    sellPriceLabel: "",
+    price: "",
     initialStock: { "8": 0, "12": 0, "14": 0, "16": 0 } as Record<BundleSize, number>,
   });
 
@@ -44,7 +46,7 @@ export default function CustomerStock() {
   }, [generalData]);
 
   // Special View Logic
-  const selectedCustomerData = selectedCustomerId ? getCustomerStock(selectedCustomerId) : null;
+  const selectedCustomerData = selectedCustomerId ? getCustomerStock(selectedCustomerId, selectedPrice || undefined) : null;
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
   const filteredOperations = useMemo(() => {
@@ -57,13 +59,61 @@ export default function CustomerStock() {
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    addCustomer(newCustomer);
+    addCustomer(newCustomer.name, Number(newCustomer.price), newCustomer.initialStock);
     setNewCustomer({
       name: "",
-      sellPriceLabel: "",
+      price: "",
       initialStock: { "8": 0, "12": 0, "14": 0, "16": 0 },
     });
     setActiveTab("general");
+  };
+  
+  const generatePDF = () => {
+    if (!selectedCustomerId || !selectedPrice || !selectedCustomer) return;
+
+    const doc = new jsPDF({
+      orientation: "portrait",
+      unit: "mm",
+      format: "a4"
+    });
+
+    // Add Arabic Font support would be ideal, but for basic ASCII mockups:
+    // jsPDF doesn't support Arabic out of the box without custom fonts.
+    // I'll stick to English labels for PDF content to ensure it renders, 
+    // or use very basic transliteration if needed. 
+    // Ideally, we'd load a base64 font. 
+    // For this mockup, I'll use English headers to avoid squares.
+
+    doc.setFontSize(18);
+    doc.text("Account Statement", 105, 20, { align: "center" });
+    
+    doc.setFontSize(12);
+    doc.text(`Customer: ${selectedCustomer.name}`, 20, 40);
+    doc.text(`Price Tier: ${selectedPrice}`, 20, 50);
+    doc.text(`Date: ${new Date().toLocaleDateString()}`, 20, 60);
+
+    const tableData = filteredOperations.map(op => [
+      op.id,
+      op.date,
+      op.driverName,
+      `Bundle ${op.bundleType}`,
+      op.quantity,
+      op.sellPrice,
+      (op.quantity * op.sellPrice).toLocaleString()
+    ]);
+
+    autoTable(doc, {
+      startY: 70,
+      head: [['ID', 'Date', 'Driver', 'Type', 'Qty', 'Price', 'Total']],
+      body: tableData,
+      theme: 'grid',
+    });
+
+    // Totals
+    const finalY = (doc as any).lastAutoTable.finalY || 70;
+    doc.text(`Total Qty: ${filteredOperations.reduce((sum, op) => sum + op.quantity, 0)}`, 20, finalY + 10);
+    
+    doc.save("statement.pdf");
   };
 
   return (
@@ -185,7 +235,7 @@ export default function CustomerStock() {
                 <div className="flex justify-between items-center border-b border-slate-100 pb-4">
                   <div className="flex items-center gap-3">
                     <div className="bg-emerald-100 p-2 rounded-lg"><Wallet className="w-5 h-5 text-emerald-600" /></div>
-                    <h3 className="text-lg font-bold text-slate-800">2. اختر السعر ({selectedCustomer?.sellPriceLabel})</h3>
+                    <h3 className="text-lg font-bold text-slate-800">2. اختر السعر</h3>
                   </div>
                   <div className="text-sm bg-slate-900 text-white px-4 py-2 rounded-full shadow-lg">
                     الرصيد الكلي: <span className="font-bold font-mono text-emerald-400 text-lg">{formatNumber(selectedCustomerData.totalRemaining)}</span>
@@ -193,18 +243,18 @@ export default function CustomerStock() {
                 </div>
                 
                 <div className="flex gap-4 flex-wrap">
-                  {[8500, 9000, 9200].map(price => (
+                  {selectedCustomer?.tiers.map(tier => (
                     <button
-                      key={price}
-                      onClick={() => setSelectedPrice(price)}
+                      key={tier.priceLabel}
+                      onClick={() => setSelectedPrice(tier.priceLabel)}
                       className={cn(
                         "px-8 py-4 rounded-xl border-2 text-xl font-bold font-mono transition-all duration-200 shadow-sm",
-                        selectedPrice === price
+                        selectedPrice === tier.priceLabel
                           ? "bg-emerald-600 text-white border-emerald-600 shadow-emerald-200 shadow-xl scale-105"
                           : "bg-white text-slate-600 border-slate-100 hover:border-emerald-200 hover:text-emerald-700"
                       )}
                     >
-                      {formatNumber(price)}
+                      {formatNumber(tier.priceLabel)}
                     </button>
                   ))}
                 </div>
@@ -260,9 +310,18 @@ export default function CustomerStock() {
                         <Filter className="w-4 h-4 text-slate-400" />
                         <span>تفاصيل العمليات (سعر {selectedPrice})</span>
                       </div>
-                      <span className="text-xs font-bold bg-white border border-slate-200 px-3 py-1 rounded-full text-slate-500">
-                        {filteredOperations.length} عملية
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <button 
+                          onClick={generatePDF}
+                          className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-100 transition-colors"
+                        >
+                          <FileText className="w-4 h-4" />
+                          تصدير كشف حساب (PDF)
+                        </button>
+                        <span className="text-xs font-bold bg-white border border-slate-200 px-3 py-1 rounded-full text-slate-500">
+                          {filteredOperations.length} عملية
+                        </span>
+                      </div>
                     </div>
                     {filteredOperations.length > 0 ? (
                       <div className="overflow-x-auto">
@@ -326,9 +385,9 @@ export default function CustomerStock() {
              <div className="bg-slate-900 p-8 text-white">
                <h2 className="text-2xl font-black mb-2 flex items-center gap-3">
                  <div className="bg-white/10 p-2 rounded-lg"><Plus className="w-6 h-6" /></div>
-                 إضافة عميل جديد
+                 إضافة عميل / سعر جديد
                </h2>
-               <p className="text-slate-400">أدخل بيانات العميل والأرصدة الافتتاحية</p>
+               <p className="text-slate-400">إذا كان الاسم موجوداً مسبقاً، سيتم إضافة السعر الجديد للحساب الموجود.</p>
              </div>
              
              <form onSubmit={handleAddSubmit} className="p-8 space-y-8">
@@ -344,13 +403,14 @@ export default function CustomerStock() {
                    />
                  </div>
                  <div className="space-y-3">
-                   <label className="text-sm font-bold text-slate-700">عنوان السعر</label>
+                   <label className="text-sm font-bold text-slate-700">عنوان السعر (الرقم)</label>
                    <input
                      required
-                     className="w-full p-4 rounded-xl border-2 border-slate-100 bg-slate-50 outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all font-bold"
-                     value={newCustomer.sellPriceLabel}
-                     onChange={e => setNewCustomer({...newCustomer, sellPriceLabel: e.target.value})}
-                     placeholder="مثال: سعر جملة، خاص"
+                     type="number"
+                     className="w-full p-4 rounded-xl border-2 border-slate-100 bg-slate-50 outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all font-bold font-mono"
+                     value={newCustomer.price}
+                     onChange={e => setNewCustomer({...newCustomer, price: e.target.value})}
+                     placeholder="مثال: 8500"
                    />
                  </div>
                </div>
@@ -358,7 +418,7 @@ export default function CustomerStock() {
                <div className="space-y-5">
                  <label className="block text-sm font-bold text-slate-700 flex items-center gap-2">
                    <div className="w-1 h-4 bg-blue-500 rounded-full"></div>
-                   أصل البضاعة (الرصيد الافتتاحي)
+                   أصل البضاعة (الرصيد الافتتاحي لهذا السعر)
                  </label>
                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                    {BUNDLE_SIZES.map(size => (
@@ -385,7 +445,7 @@ export default function CustomerStock() {
                    className="w-full bg-slate-900 hover:bg-blue-600 text-white font-bold py-4 rounded-xl shadow-xl shadow-slate-900/10 hover:shadow-blue-600/20 transition-all flex items-center justify-center gap-3 active:scale-[0.98]"
                  >
                    <Plus className="w-5 h-5" />
-                   حفظ بيانات العميل
+                   حفظ البيانات
                  </button>
                </div>
              </form>

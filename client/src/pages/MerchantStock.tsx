@@ -2,8 +2,10 @@ import React, { useState, useMemo } from "react";
 import { useStore, BUNDLE_SIZES, type BundleSize } from "@/context/store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatNumber, cn } from "@/lib/utils";
-import { Plus, Factory, Search, Filter, ArrowDown, Wallet, Truck } from "lucide-react";
+import { Plus, Factory, Search, Filter, ArrowDown, Wallet, FileText } from "lucide-react";
 import { motion } from "framer-motion";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 export default function MerchantStock() {
   const { merchants, getMerchantStock, addMerchant, operations, customers } = useStore();
@@ -16,6 +18,7 @@ export default function MerchantStock() {
   // State for Add View
   const [newMerchant, setNewMerchant] = useState({
     name: "",
+    price: "",
     initialStock: { "8": 0, "12": 0, "14": 0, "16": 0 } as Record<BundleSize, number>,
   });
 
@@ -43,7 +46,8 @@ export default function MerchantStock() {
   }, [generalData]);
 
   // Special View Logic
-  const selectedMerchantData = selectedMerchantId ? getMerchantStock(selectedMerchantId) : null;
+  const selectedMerchantData = selectedMerchantId ? getMerchantStock(selectedMerchantId, selectedPrice || undefined) : null;
+  const selectedMerchant = merchants.find(m => m.id === selectedMerchantId);
   
   const filteredOperations = useMemo(() => {
     if (!selectedMerchantId || !selectedPrice) return [];
@@ -55,12 +59,53 @@ export default function MerchantStock() {
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    addMerchant(newMerchant);
+    addMerchant(newMerchant.name, Number(newMerchant.price), newMerchant.initialStock);
     setNewMerchant({
       name: "",
+      price: "",
       initialStock: { "8": 0, "12": 0, "14": 0, "16": 0 },
     });
     setActiveTab("general");
+  };
+
+  const generatePDF = () => {
+    if (!selectedMerchantId || !selectedPrice || !selectedMerchant) return;
+
+    const doc = new jsPDF({
+      orientation: "portrait",
+      unit: "mm",
+      format: "a4"
+    });
+
+    doc.setFontSize(18);
+    doc.text("Merchant Statement", 105, 20, { align: "center" });
+    
+    doc.setFontSize(12);
+    doc.text(`Merchant: ${selectedMerchant.name}`, 20, 40);
+    doc.text(`Price Tier: ${selectedPrice}`, 20, 50);
+    doc.text(`Date: ${new Date().toLocaleDateString()}`, 20, 60);
+
+    const tableData = filteredOperations.map(op => [
+      op.id,
+      op.date,
+      op.driverName,
+      `Bundle ${op.bundleType}`,
+      op.quantity,
+      op.sellPrice,
+      (op.quantity * op.sellPrice).toLocaleString()
+    ]);
+
+    autoTable(doc, {
+      startY: 70,
+      head: [['ID', 'Date', 'Driver', 'Type', 'Qty', 'Price', 'Total']],
+      body: tableData,
+      theme: 'grid',
+    });
+
+    const finalY = (doc as any).lastAutoTable.finalY || 70;
+    doc.text(`Total Qty: ${filteredOperations.reduce((sum, op) => sum + op.quantity, 0)}`, 20, finalY + 10);
+    
+    doc.save("merchant_statement.pdf");
   };
 
   return (
@@ -182,7 +227,7 @@ export default function MerchantStock() {
                 <div className="flex justify-between items-center border-b border-slate-100 pb-4">
                   <div className="flex items-center gap-3">
                     <div className="bg-emerald-100 p-2 rounded-lg"><Wallet className="w-5 h-5 text-emerald-600" /></div>
-                    <h3 className="text-lg font-bold text-slate-800">2. اختر السعر (سعر البيع)</h3>
+                    <h3 className="text-lg font-bold text-slate-800">2. اختر السعر</h3>
                   </div>
                   <div className="text-sm bg-slate-900 text-white px-4 py-2 rounded-full shadow-lg">
                     الرصيد الكلي: <span className="font-bold font-mono text-emerald-400 text-lg">{formatNumber(selectedMerchantData.totalRemaining)}</span>
@@ -190,18 +235,18 @@ export default function MerchantStock() {
                 </div>
                 
                 <div className="flex gap-4 flex-wrap">
-                  {[8500, 9000, 9200].map(price => (
+                  {selectedMerchant?.tiers.map(tier => (
                     <button
-                      key={price}
-                      onClick={() => setSelectedPrice(price)}
+                      key={tier.priceLabel}
+                      onClick={() => setSelectedPrice(tier.priceLabel)}
                       className={cn(
                         "px-8 py-4 rounded-xl border-2 text-xl font-bold font-mono transition-all duration-200 shadow-sm",
-                        selectedPrice === price
+                        selectedPrice === tier.priceLabel
                           ? "bg-emerald-600 text-white border-emerald-600 shadow-emerald-200 shadow-xl scale-105"
                           : "bg-white text-slate-600 border-slate-100 hover:border-emerald-200 hover:text-emerald-700"
                       )}
                     >
-                      {formatNumber(price)}
+                      {formatNumber(tier.priceLabel)}
                     </button>
                   ))}
                 </div>
@@ -257,9 +302,18 @@ export default function MerchantStock() {
                         <Filter className="w-4 h-4 text-slate-400" />
                         <span>تفاصيل العمليات (سعر {selectedPrice})</span>
                       </div>
-                      <span className="text-xs font-bold bg-white border border-slate-200 px-3 py-1 rounded-full text-slate-500">
-                        {filteredOperations.length} عملية
-                      </span>
+                      <div className="flex items-center gap-3">
+                         <button 
+                          onClick={generatePDF}
+                          className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-lg text-xs font-bold hover:bg-red-100 transition-colors"
+                        >
+                          <FileText className="w-4 h-4" />
+                          تصدير كشف حساب (PDF)
+                        </button>
+                        <span className="text-xs font-bold bg-white border border-slate-200 px-3 py-1 rounded-full text-slate-500">
+                          {filteredOperations.length} عملية
+                        </span>
+                      </div>
                     </div>
                     {filteredOperations.length > 0 ? (
                       <div className="overflow-x-auto">
@@ -269,7 +323,7 @@ export default function MerchantStock() {
                               <th className="p-4 font-bold">رقم العملية</th>
                               <th className="p-4 font-bold">التاريخ</th>
                               <th className="p-4 font-bold">السائق / رقم</th>
-                              <th className="p-4 font-bold">المشتري</th>
+                              <th className="p-4 font-bold">المشتري (العميل)</th>
                               <th className="p-4 font-bold">النوع</th>
                               <th className="p-4 font-bold">الكمية</th>
                               <th className="p-4 font-bold">السعر</th>
@@ -287,10 +341,7 @@ export default function MerchantStock() {
                                     <div className="text-xs text-slate-400 font-mono mt-0.5">{op.driverNumber}</div>
                                   </td>
                                   <td className="p-4 text-slate-600">
-                                    <div className="flex items-center gap-2">
-                                      <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500">C</div>
-                                      {customerName}
-                                    </div>
+                                    {customerName}
                                   </td>
                                   <td className="p-4">
                                     <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
@@ -326,9 +377,9 @@ export default function MerchantStock() {
              <div className="bg-emerald-800 p-8 text-white">
                <h2 className="text-2xl font-black mb-2 flex items-center gap-3">
                  <div className="bg-white/10 p-2 rounded-lg"><Plus className="w-6 h-6" /></div>
-                 إضافة تاجر جديد
+                 إضافة تاجر / سعر جديد
                </h2>
-               <p className="text-emerald-200">أدخل بيانات التاجر والأرصدة الافتتاحية</p>
+               <p className="text-emerald-200">إذا كان الاسم موجوداً مسبقاً، سيتم إضافة السعر الجديد للحساب الموجود.</p>
              </div>
              
              <form onSubmit={handleAddSubmit} className="p-8 space-y-8">
@@ -342,11 +393,23 @@ export default function MerchantStock() {
                    placeholder="اسم التاجر أو المورد"
                  />
                </div>
+               
+               <div className="space-y-3">
+                   <label className="text-sm font-bold text-slate-700">سعر التعامل (الكلفة)</label>
+                   <input
+                     required
+                     type="number"
+                     className="w-full p-4 rounded-xl border-2 border-slate-100 bg-slate-50 outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all font-bold font-mono"
+                     value={newMerchant.price}
+                     onChange={e => setNewMerchant({...newMerchant, price: e.target.value})}
+                     placeholder="مثال: 8000"
+                   />
+                 </div>
 
                <div className="space-y-5">
                  <label className="block text-sm font-bold text-slate-700 flex items-center gap-2">
                    <div className="w-1 h-4 bg-emerald-500 rounded-full"></div>
-                   أصل البضاعة (الرصيد الافتتاحي)
+                   أصل البضاعة (الرصيد الافتتاحي لهذا السعر)
                  </label>
                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                    {BUNDLE_SIZES.map(size => (
@@ -373,7 +436,7 @@ export default function MerchantStock() {
                    className="w-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-xl shadow-emerald-900/10 hover:shadow-emerald-600/20 transition-all flex items-center justify-center gap-3 active:scale-[0.98]"
                  >
                    <Plus className="w-5 h-5" />
-                   حفظ بيانات التاجر
+                   حفظ البيانات
                  </button>
                </div>
              </form>

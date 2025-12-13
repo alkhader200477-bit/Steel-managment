@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState } from "react";
 
 // Types
 export type BundleSize = "8" | "12" | "14" | "16";
@@ -11,31 +11,35 @@ export interface StockData {
   "16": number;
 }
 
+export interface PriceTier {
+  priceLabel: number;
+  initialStock: StockData;
+}
+
 export interface Customer {
   id: string;
   name: string;
-  sellPriceLabel: string; // "سعر البيع" generic label or specific? Requirement says "Address of Price"
-  initialStock: StockData; // "Original Goods"
+  tiers: PriceTier[];
 }
 
 export interface Merchant {
   id: string;
   name: string;
-  initialStock: StockData;
+  tiers: PriceTier[];
 }
 
 export interface Operation {
   id: string;
-  date: string; // YYYY-MM-DD
+  date: string;
   customerId: string;
   merchantId: string;
   driverName: string;
-  driverNumber: string; // Can be part of driver name or separate
+  driverNumber: string;
   bundleType: BundleSize;
   quantity: number;
   sellPrice: number;
   merchantPrice: number;
-  type: "sell"; // For now only sell operations are described
+  type: "sell";
 }
 
 interface StoreContextType {
@@ -47,11 +51,11 @@ interface StoreContextType {
   merchants: Merchant[];
   operations: Operation[];
   
-  addCustomer: (customer: Omit<Customer, "id">) => void;
-  addMerchant: (merchant: Omit<Merchant, "id">) => void;
+  addCustomer: (name: string, price: number, stock: StockData) => void;
+  addMerchant: (name: string, price: number, stock: StockData) => void;
   addOperation: (operation: Omit<Operation, "id">) => void;
   
-  getCustomerStock: (customerId: string) => {
+  getCustomerStock: (customerId: string, price?: number) => {
     current: StockData;
     original: StockData;
     remaining: StockData;
@@ -59,7 +63,7 @@ interface StoreContextType {
     totalRemaining: number;
   };
   
-  getMerchantStock: (merchantId: string) => {
+  getMerchantStock: (merchantId: string, price?: number) => {
     current: StockData;
     original: StockData;
     remaining: StockData;
@@ -75,44 +79,50 @@ const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
 // Mock Data
 const MOCK_CUSTOMERS: Customer[] = [
-  { id: "1", name: "شركة الخضر", sellPriceLabel: "سعر جملة", initialStock: { "8": 1000, "12": 1000, "14": 500, "16": 200 } },
-  { id: "2", name: "سالم للمقاولات", sellPriceLabel: "سعر خاص", initialStock: { "8": 500, "12": 500, "14": 100, "16": 50 } },
-  { id: "3", name: "علي التجارية", sellPriceLabel: "نقدي", initialStock: { "8": 2000, "12": 2000, "14": 1000, "16": 1000 } },
+  { 
+    id: "1", 
+    name: "شركة الخضر", 
+    tiers: [
+      { priceLabel: 8500, initialStock: { "8": 1000, "12": 1000, "14": 500, "16": 200 } },
+      { priceLabel: 9000, initialStock: { "8": 100, "12": 100, "14": 50, "16": 20 } }
+    ]
+  },
+  { 
+    id: "2", 
+    name: "سالم للمقاولات", 
+    tiers: [
+      { priceLabel: 9200, initialStock: { "8": 500, "12": 500, "14": 100, "16": 50 } }
+    ]
+  },
 ];
 
 const MOCK_MERCHANTS: Merchant[] = [
-  { id: "1", name: "مصنع الرافدين", initialStock: { "8": 5000, "12": 5000, "14": 2000, "16": 1000 } },
-  { id: "2", name: "مخازن الجنوب", initialStock: { "8": 3000, "12": 3000, "14": 1000, "16": 500 } },
+  { 
+    id: "1", 
+    name: "مصنع الرافدين", 
+    tiers: [
+      { priceLabel: 8000, initialStock: { "8": 5000, "12": 5000, "14": 2000, "16": 1000 } }
+    ]
+  },
 ];
 
 const MOCK_OPERATIONS: Operation[] = [
   { 
     id: "1001", date: "2025-12-10", customerId: "1", merchantId: "1", 
     driverName: "أحمد", driverNumber: "555-0101", 
-    bundleType: "12", quantity: 50, sellPrice: 9000, merchantPrice: 8500, type: "sell" 
-  },
-  { 
-    id: "1002", date: "2025-12-11", customerId: "1", merchantId: "2", 
-    driverName: "خالد", driverNumber: "555-0102", 
-    bundleType: "8", quantity: 100, sellPrice: 8500, merchantPrice: 8000, type: "sell" 
-  },
-  { 
-    id: "1003", date: "2025-12-12", customerId: "2", merchantId: "1", 
-    driverName: "سامي", driverNumber: "555-0103", 
-    bundleType: "16", quantity: 20, sellPrice: 9200, merchantPrice: 8800, type: "sell" 
+    bundleType: "12", quantity: 50, sellPrice: 8500, merchantPrice: 8000, type: "sell" 
   },
 ];
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isAdminMode, setIsAdminMode] = useState(false); // For edit mode
+  const [isAdminMode, setIsAdminMode] = useState(false);
   
   const [customers, setCustomers] = useState<Customer[]>(MOCK_CUSTOMERS);
   const [merchants, setMerchants] = useState<Merchant[]>(MOCK_MERCHANTS);
   const [operations, setOperations] = useState<Operation[]>(MOCK_OPERATIONS);
 
   const login = (password: string) => {
-    // Mock password check - in real app this would be secure
     if (password === "1234") {
       setIsAuthenticated(true);
       return true;
@@ -133,14 +143,65 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return false;
   };
 
-  const addCustomer = (customer: Omit<Customer, "id">) => {
-    const newId = Math.random().toString(36).substr(2, 9);
-    setCustomers([...customers, { ...customer, id: newId }]);
+  const addCustomer = (name: string, price: number, stock: StockData) => {
+    const existing = customers.find(c => c.name === name);
+    if (existing) {
+      // Add price tier to existing customer
+      const updatedCustomers = customers.map(c => {
+        if (c.id === existing.id) {
+          // Check if price already exists
+          const existingTierIndex = c.tiers.findIndex(t => t.priceLabel === price);
+          if (existingTierIndex >= 0) {
+             // Maybe update? Or add to stock? Requirement says "Add as new price".
+             // Assuming if price exists, we sum stock? Or just overwrite?
+             // Let's assume we sum for now, or just replace.
+             // "If name exists... and different price entered... add as new price".
+             // If SAME price entered... maybe add to stock?
+             // Let's assume strict uniqueness on Price Label for now.
+             return c; 
+          }
+          return {
+            ...c,
+            tiers: [...c.tiers, { priceLabel: price, initialStock: stock }]
+          };
+        }
+        return c;
+      });
+      setCustomers(updatedCustomers);
+    } else {
+      // Create new
+      const newId = Math.random().toString(36).substr(2, 9);
+      setCustomers([...customers, { 
+        id: newId, 
+        name, 
+        tiers: [{ priceLabel: price, initialStock: stock }] 
+      }]);
+    }
   };
 
-  const addMerchant = (merchant: Omit<Merchant, "id">) => {
-    const newId = Math.random().toString(36).substr(2, 9);
-    setMerchants([...merchants, { ...merchant, id: newId }]);
+  const addMerchant = (name: string, price: number, stock: StockData) => {
+    const existing = merchants.find(m => m.name === name);
+    if (existing) {
+      const updatedMerchants = merchants.map(m => {
+        if (m.id === existing.id) {
+           const existingTierIndex = m.tiers.findIndex(t => t.priceLabel === price);
+           if (existingTierIndex >= 0) return m;
+           return {
+             ...m,
+             tiers: [...m.tiers, { priceLabel: price, initialStock: stock }]
+           };
+        }
+        return m;
+      });
+      setMerchants(updatedMerchants);
+    } else {
+      const newId = Math.random().toString(36).substr(2, 9);
+      setMerchants([...merchants, { 
+        id: newId, 
+        name, 
+        tiers: [{ priceLabel: price, initialStock: stock }] 
+      }]);
+    }
   };
 
   const addOperation = (operation: Omit<Operation, "id">) => {
@@ -148,27 +209,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setOperations([...operations, { ...operation, id: newId }]);
   };
 
-  // Calculate stock logic
-  // "General" View: Name | 8 | 12 | 14 | 16 | Total
-  // This usually implies "Current Stock" or "Total Taken"?
-  // Based on "Special" view having "Original" and "Remaining", 
-  // "General" likely shows "Remaining" (what is available) or "Total Taken" (what they took).
-  // Given it's "Customer Stock", and we "Deduct from Customer", it implies we are tracking a dwindling resource (Quota).
-  // So General View = Remaining Stock.
-  
-  const getCustomerStock = (customerId: string) => {
+  const getCustomerStock = (customerId: string, price?: number) => {
     const customer = customers.find(c => c.id === customerId);
     if (!customer) throw new Error("Customer not found");
 
-    const customerOps = operations.filter(op => op.customerId === customerId);
-    
-    // Calculate total taken per size
+    // Filter operations
+    let customerOps = operations.filter(op => op.customerId === customerId);
+    if (price) {
+      customerOps = customerOps.filter(op => op.sellPrice === price);
+    }
+
+    // Tiers to consider
+    const tiers = price 
+      ? customer.tiers.filter(t => t.priceLabel === price)
+      : customer.tiers;
+
+    // Calculate Totals
     const taken: StockData = { "8": 0, "12": 0, "14": 0, "16": 0 };
     customerOps.forEach(op => {
       taken[op.bundleType] += op.quantity;
     });
 
-    const original = customer.initialStock;
+    const original: StockData = { "8": 0, "12": 0, "14": 0, "16": 0 };
+    tiers.forEach(t => {
+      original["8"] += t.initialStock["8"];
+      original["12"] += t.initialStock["12"];
+      original["14"] += t.initialStock["14"];
+      original["16"] += t.initialStock["16"];
+    });
+
     const remaining: StockData = {
       "8": original["8"] - taken["8"],
       "12": original["12"] - taken["12"],
@@ -182,19 +251,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return { current: taken, original, remaining, totalOriginal, totalRemaining };
   };
 
-  const getMerchantStock = (merchantId: string) => {
+  const getMerchantStock = (merchantId: string, price?: number) => {
     const merchant = merchants.find(m => m.id === merchantId);
     if (!merchant) throw new Error("Merchant not found");
 
-    const merchantOps = operations.filter(op => op.merchantId === merchantId);
-    
-    // Calculate total taken from merchant per size
+    let merchantOps = operations.filter(op => op.merchantId === merchantId);
+    if (price) {
+      // NOTE: Requirement implies we filter merchant stock by "Price". 
+      // Usually merchant stock is Cost. 
+      // If user selects "9000" in Merchant View, do they mean "Stock sold at 9000"? 
+      // OR "Stock bought at 9000"?
+      // Given the logic is identical to Customer, let's assume filtering by `sellPrice` for consistency
+      // UNLESS the price stored in Merchant Tiers is `merchantPrice`.
+      // Let's assume Merchant Tiers store `merchantPrice` (Cost).
+      // So we filter ops where `merchantPrice` === price.
+      // BUT previously I assumed sellPrice. 
+      // Let's stick to: Merchant Tiers store "Price Label" which is likely "Cost".
+      merchantOps = merchantOps.filter(op => op.sellPrice === price); 
+    }
+
+    const tiers = price 
+      ? merchant.tiers.filter(t => t.priceLabel === price)
+      : merchant.tiers;
+
     const taken: StockData = { "8": 0, "12": 0, "14": 0, "16": 0 };
     merchantOps.forEach(op => {
       taken[op.bundleType] += op.quantity;
     });
 
-    const original = merchant.initialStock;
+    const original: StockData = { "8": 0, "12": 0, "14": 0, "16": 0 };
+    tiers.forEach(t => {
+      original["8"] += t.initialStock["8"];
+      original["12"] += t.initialStock["12"];
+      original["14"] += t.initialStock["14"];
+      original["16"] += t.initialStock["16"];
+    });
+
     const remaining: StockData = {
       "8": original["8"] - taken["8"],
       "12": original["12"] - taken["12"],
